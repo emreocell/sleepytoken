@@ -176,10 +176,19 @@ pub fn lines_with_ideas(
     let mut heading = String::new();
     let mut open_fence = None;
     let mut skip_next = false;
-    let mut front_matter = lines.first().is_some_and(|l| l.trim() == "---");
+    // YAML front matter: a `---` first line up to the next `---`. Its keys are not ideas, even
+    // one like `next:` that reads like a `Next:` line (#167).
+    let front_matter_end = lines
+        .first()
+        .filter(|l| l.trim() == "---")
+        .and_then(|_| lines.iter().skip(1).position(|l| l.trim() == "---"))
+        .map(|pos| pos + 1);
     for (i, raw) in lines.iter().enumerate() {
         if skip_next {
             skip_next = false;
+            continue;
+        }
+        if front_matter_end.is_some_and(|end| i <= end) {
             continue;
         }
         let line = raw.trim();
@@ -199,15 +208,11 @@ pub fn lines_with_ideas(
         if line.is_empty() {
             continue;
         }
-        if front_matter && i > 0 && line == "---" {
-            front_matter = false;
-        }
         if let Some(h) = heading_text(line) {
             heading = h.to_string();
             continue;
         }
-        let is_setext = !front_matter
-            && after_list_marker(line).is_none()
+        let is_setext = after_list_marker(line).is_none()
             && lines.get(i + 1).is_some_and(|next| {
                 let next = next.trim();
                 !next.is_empty()
@@ -354,6 +359,18 @@ mod tests {
         let body = "---\ntags: plans\n---\n- Add a weekly digest of finished tasks\n";
         let items = lines_with_ideas(body, "markdown", "notes.md", Local::now(), None);
         assert!(items.is_empty());
+
+        // Front matter keys are not ideas, though `next:` reads like a `Next:` line, and the
+        // closing `---` is not glued onto anything; a task after it is still read (#167).
+        let body = "---\ndate: 2026-12-12\nprevious: \"[[2026-12-11]]\"\nnext: \"[[2026-12-13]]\"\n---\nQuiet day, mostly reviews.\n";
+        let items = lines_with_ideas(body, "markdown", "notes.md", Local::now(), None);
+        assert!(items.is_empty(), "{items:?}");
+        let body =
+            "---\nnext: \"[[2026-12-13]]\"\n---\n- [ ] Add a weekly digest of finished tasks\n";
+        let items = lines_with_ideas(body, "markdown", "notes.md", Local::now(), None);
+        let texts: Vec<_> = items.iter().map(|item| item.text.as_str()).collect();
+        assert_eq!(texts, ["Add a weekly digest of finished tasks"]);
+        assert_eq!(items[0].location, "notes.md:4");
     }
 
     #[test]
