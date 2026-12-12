@@ -152,6 +152,16 @@ fn heading_text(line: &str) -> Option<&str> {
         .then(|| rest.trim())
 }
 
+/// `line` without the `>` marks of a blockquote, each with the space after it. Obsidian callouts
+/// (`> [!todo] Later`) are blockquotes, and people keep task lists in them.
+fn without_quote_marks(line: &str) -> &str {
+    let mut rest = line.trim();
+    while let Some(after) = rest.strip_prefix('>') {
+        rest = after.trim_start();
+    }
+    rest
+}
+
 /// What follows a Markdown list marker (`-`, `*`, `+`, `1.` or `1)`) and its space, or None when
 /// the line is not a list item.
 fn after_list_marker(line: &str) -> Option<&str> {
@@ -182,7 +192,7 @@ pub fn lines_with_ideas(
             skip_next = false;
             continue;
         }
-        let line = raw.trim();
+        let line = without_quote_marks(raw);
         let fence = code_fence(line);
         if let Some(open) = open_fence {
             if let Some((marker, "")) = fence
@@ -209,7 +219,7 @@ pub fn lines_with_ideas(
         let is_setext = !front_matter
             && after_list_marker(line).is_none()
             && lines.get(i + 1).is_some_and(|next| {
-                let next = next.trim();
+                let next = without_quote_marks(next);
                 !next.is_empty()
                     && (next.chars().all(|c| c == '=') || next.chars().all(|c| c == '-'))
             });
@@ -243,7 +253,7 @@ pub fn lines_with_ideas(
         }
         text.push_str(unchecked.unwrap_or(line));
         for next in lines.iter().skip(i + 1).take(2) {
-            let next = next.trim();
+            let next = without_quote_marks(next);
             if next.is_empty()
                 || heading_text(next).is_some()
                 || after_list_marker(next).is_some()
@@ -303,6 +313,26 @@ mod tests {
             texts,
             ["(under \"Ideas\") Add a weekly digest of finished tasks"]
         );
+
+        // Boxes and marker lines inside a blockquote or an Obsidian callout count too (#128),
+        // while the callout's header line is not an idea itself.
+        let body = "> [!todo] Later\n> - [ ] Add a weekly digest of finished tasks\n> Idea: a tiny menu bar token meter\n>\n> > - [ ] Write a changelog generator for my notes\n> - [x] Ship the release notes page\n";
+        let items = lines_with_ideas(body, "markdown", "callout.md", Local::now(), None);
+        let texts: Vec<_> = items.iter().map(|item| item.text.as_str()).collect();
+        assert_eq!(
+            texts,
+            [
+                "Add a weekly digest of finished tasks",
+                "Idea: a tiny menu bar token meter",
+                "Write a changelog generator for my notes",
+            ]
+        );
+        assert_eq!(items[1].location, "callout.md:3");
+        assert_eq!(
+            without_quote_marks(">  > - [ ] nested box"),
+            "- [ ] nested box"
+        );
+        assert_eq!(without_quote_marks("a > b"), "a > b");
 
         assert_eq!(after_list_marker("12. next"), Some("next"));
         assert_eq!(after_list_marker("---"), None);
