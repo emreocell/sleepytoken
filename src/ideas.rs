@@ -87,7 +87,9 @@ pub fn redact(text: &str) -> String {
             r"(?i)bearer\s+[A-Za-z0-9._\-]{16,}",
             r"(?i)(?:password|passwd|secret|token|api[_-]?key)\s*[:=]\s*\S+",
             r"[A-Za-z0-9+/=_\-]{40,}",
-            r"[\w.+-]+@[\w-]+\.[\w.-]+",
+            // An email needs a top-level domain of letters, so a package version like
+            // `react@18.3.1` is not one (#166).
+            r"[\w.+-]+@[\w-]+(?:\.[\w-]+)*\.[A-Za-z]{2,}\b",
         ]
         .iter()
         .filter_map(|p| Regex::new(p).ok())
@@ -241,6 +243,16 @@ mod tests {
         assert!(!t.contains("sk-abc"));
         assert!(!t.contains("example.com"));
         assert!(!t.contains("xyz123"));
+
+        // A package version is not an email, so the picker still learns which version (#166).
+        let t =
+            redact("Upgrade the docs site to react@18.3.1 and next@14.2.5, mail team@example.com");
+        assert_eq!(
+            t,
+            "Upgrade the docs site to react@18.3.1 and next@14.2.5, mail [redacted]"
+        );
+        assert_eq!(redact("name@1.2.3"), "name@1.2.3");
+        assert_eq!(redact("a.b@mail.example.co.uk."), "[redacted].");
     }
 
     #[test]

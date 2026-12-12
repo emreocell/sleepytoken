@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- An idea that names a package version, like `react@18.3.1` or `next@14.2.5`, keeps it instead of showing `[redacted]`: an email address is only hidden when it ends in a top-level domain of letters, like `.com` or `.io`. `team@example.com` is still hidden (#166).
 - `run --for 6h` shows the night as `(6h 0m)` instead of `(5h 59m)`: the span on the night's first line is rounded to the nearest minute, as the start is taken a few milliseconds after the wake time is set (#145).
 - `sleepytoken ideas | head` (and `ideas --json | head`) stops quietly when the reader closes the pipe, like `status` and `replay`. Before, a list longer than the pipe buffer panicked with `failed printing to stdout: Broken pipe` (#148).
 - Org notes: statistics cookies like `[1/3]`, `[50%]`, `[/]` or `[%]` are dropped from heading titles, so `* TODO Ship the checklist generator [1/3]` is listed as `TODO: Ship the checklist generator` and keeps the same text as the counter moves. Other brackets, like `[draft]` or a link, stay (#151).
