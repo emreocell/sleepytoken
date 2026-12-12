@@ -108,7 +108,16 @@ pub fn markdown(cfg: &Config, repos: &[PathBuf]) -> (Vec<Item>, usize) {
                     ]
                     .iter()
                     .any(|m| e.path().join(m).exists());
-                !(name.starts_with('.') && e.depth() > 0) && name != "node_modules" && !project
+                // A Logseq graph keeps its own `logseq/` folder, with backup copies of pages in
+                // `bak/` and `version-files/`; reading them counts one idea many times (#96).
+                let logseq = e.depth() > 0
+                    && name == "logseq"
+                    && e.file_type().is_dir()
+                    && e.path().join("config.edn").is_file();
+                !(name.starts_with('.') && e.depth() > 0)
+                    && name != "node_modules"
+                    && !project
+                    && !logseq
             })
             .flatten()
         {
@@ -376,6 +385,37 @@ mod tests {
         assert_eq!(note_dirs(&cfg).len(), 1);
         let (items, files) = markdown(&cfg, &[]);
         assert_eq!((items.len(), files), (1, 1));
+    }
+
+    #[test]
+    fn logseq_backups_are_not_read() {
+        let tmp = tempfile::tempdir().unwrap();
+        let graph = tmp.path().join("logseq");
+        let own = graph.join("logseq");
+        let idea = "- [ ] Build a tiny menu bar token meter\n";
+        std::fs::create_dir_all(graph.join("pages")).unwrap();
+        std::fs::write(graph.join("pages/ideas.md"), idea).unwrap();
+        std::fs::create_dir_all(own.join("bak/pages/ideas")).unwrap();
+        std::fs::create_dir_all(own.join("version-files/base/pages")).unwrap();
+        std::fs::write(own.join("config.edn"), "{}\n").unwrap();
+        std::fs::write(
+            own.join("bak/pages/ideas/2026-12-10T09_12_44.123Z.Desktop.md"),
+            idea,
+        )
+        .unwrap();
+        std::fs::write(own.join("version-files/base/pages/ideas.md"), idea).unwrap();
+        let cfg: Config = toml::from_str(&format!(
+            "[sources]\nmarkdown = [{:?}]\n",
+            graph.display().to_string()
+        ))
+        .unwrap();
+        let (items, files) = markdown(&cfg, &[]);
+        assert_eq!((items.len(), files), (1, 1));
+
+        // A folder that happens to be called `logseq`, without Logseq's `config.edn`, is read.
+        std::fs::remove_file(own.join("config.edn")).unwrap();
+        let (items, files) = markdown(&cfg, &[]);
+        assert_eq!((items.len(), files), (3, 3));
     }
 
     #[test]
