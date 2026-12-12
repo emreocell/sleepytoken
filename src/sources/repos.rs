@@ -66,8 +66,24 @@ pub fn discover(cfg: &Config) -> Vec<PathBuf> {
     out
 }
 
+/// The git folder of `repo`. In a linked worktree (`git worktree add`), `.git`
+/// is a file whose `gitdir:` line names the real folder, under the main
+/// repository's `.git/worktrees/`, which holds the worktree's own `index` and
+/// `HEAD`. A relative `gitdir:` is relative to the worktree.
+fn git_dir(repo: &Path) -> PathBuf {
+    let dot_git = repo.join(".git");
+    if dot_git.is_file()
+        && let Ok(body) = std::fs::read_to_string(&dot_git)
+        && let Some(dir) = body.lines().find_map(|l| l.strip_prefix("gitdir:"))
+        && !dir.trim().is_empty()
+    {
+        return repo.join(dir.trim());
+    }
+    dot_git
+}
+
 fn active(repo: &Path, days: u32) -> bool {
-    let git = repo.join(".git");
+    let git = git_dir(repo);
     ["index", "HEAD", "FETCH_HEAD"]
         .iter()
         .any(|f| util::modified_within(&git.join(f), days))
@@ -115,7 +131,7 @@ pub fn todos(repos: &[PathBuf], days: u32) -> Vec<Item> {
         ) else {
             continue;
         };
-        let when = util::mtime(&repo.join(".git/index")).unwrap_or_else(Local::now);
+        let when = util::mtime(&git_dir(repo).join("index")).unwrap_or_else(Local::now);
         for line in out.stdout.lines().take(15) {
             let mut parts = line.splitn(3, ':');
             let (Some(file), Some(num), Some(text)) = (parts.next(), parts.next(), parts.next())
@@ -180,4 +196,90 @@ pub fn aider(repos: &[PathBuf], days: u32) -> (Vec<Item>, usize) {
         }
     }
     (items, found)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn git(dir: &Path, args: &[&str]) {
+        let status = Command::new("git")
+            .arg("-C")
+            .arg(dir)
+            .args([
+                "-c",
+                "user.name=sleepytoken",
+                "-c",
+                "user.email=sleepytoken@example.com",
+                "-c",
+                "commit.gpgsign=false",
+            ])
+            .args(args)
+            .status()
+            .expect("git runs");
+        assert!(status.success(), "git {args:?} failed in {}", dir.display());
+    }
+
+    #[test]
+    fn a_linked_worktree_is_active() {
+        let tmp = tempfile::tempdir().unwrap();
+        let main = tmp.path().join("app");
+        let worktree = tmp.path().join("app-upload");
+        std::fs::create_dir(&main).unwrap();
+        git(&main, &["init", "-q"]);
+        std::fs::write(
+            main.join("main.rs"),
+            "// TODO: cache the parsed config between two runs\n",
+        )
+        .unwrap();
+        git(&main, &["add", "."]);
+        git(&main, &["commit", "-qm", "init"]);
+        git(
+            &main,
+            &[
+                "worktree",
+                "add",
+                "-q",
+                worktree.to_str().unwrap(),
+                "-b",
+                "upload",
+            ],
+        );
+        std::fs::write(
+            worktree.join("upload.rs"),
+            "// TODO: retry the upload when the network comes back\n",
+        )
+        .unwrap();
+        git(&worktree, &["add", "."]);
+        git(&worktree, &["commit", "-qm", "upload"]);
+
+        assert!(
+            worktree.join(".git").is_file(),
+            "a linked worktree has a .git file"
+        );
+        assert!(git_dir(&worktree).join("index").is_file());
+        assert!(active(&main, 1));
+        assert!(active(&worktree, 1));
+    }
+
+    #[test]
+    fn a_relative_gitdir_is_read_from_the_worktree() {
+        let tmp = tempfile::tempdir().unwrap();
+        let repo = tmp.path().join("wt");
+        let real = tmp.path().join("real");
+        std::fs::create_dir_all(&repo).unwrap();
+        std::fs::create_dir_all(&real).unwrap();
+        std::fs::write(real.join("HEAD"), "ref: refs/heads/main\n").unwrap();
+        std::fs::write(repo.join(".git"), "gitdir: ../real\n").unwrap();
+        assert_eq!(git_dir(&repo), repo.join("../real"));
+        assert!(active(&repo, 1));
+    }
+
+    #[test]
+    fn a_plain_repository_uses_its_git_folder() {
+        let tmp = tempfile::tempdir().unwrap();
+        std::fs::create_dir(tmp.path().join(".git")).unwrap();
+        assert_eq!(git_dir(tmp.path()), tmp.path().join(".git"));
+        assert!(!active(tmp.path(), 1));
+    }
 }
