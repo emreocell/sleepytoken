@@ -154,10 +154,20 @@ fn has_digit(word: &str) -> bool {
     word.chars().any(|c| c.is_ascii_digit())
 }
 
+/// `text` without the `(under "Heading") ` that the notes sources put before a task. Every
+/// task under one heading carries the same words there, so leaving them in would make two
+/// different tasks under `# Ideas` look alike.
+fn without_context(text: &str) -> &str {
+    text.strip_prefix("(under \"")
+        .and_then(|rest| rest.find("\") ").map(|end| &rest[end + 3..]))
+        .unwrap_or(text)
+}
+
 /// The words of `text` that tell one idea from another, lowercased. A short word is kept
 /// when it has a digit in it, like `20` or `v2`: `Node 20` and `Node 22` are two tasks.
 fn words(text: &str) -> HashSet<String> {
-    text.split(|c: char| !c.is_alphanumeric())
+    without_context(text)
+        .split(|c: char| !c.is_alphanumeric())
         .filter(|w| w.len() > 2 || has_digit(w))
         .map(str::to_lowercase)
         .filter(|w| !FILLER_WORDS.contains(&w.as_str()))
@@ -432,6 +442,22 @@ mod tests {
             &done,
         );
         assert_eq!(ranked.len(), 1, "the exporter task is not done");
+
+        // Under a heading, the notes source puts `(under "Ideas") ` before both tasks. Those
+        // words are the same for every task there and must not merge them.
+        let body =
+            "# Ideas\n- [ ] Write tests for the parser\n- [ ] Write tests for the exporter\n";
+        let items =
+            crate::sources::lines_with_ideas(body, "markdown", "notes.md", Local::now(), None);
+        assert!(
+            items
+                .iter()
+                .all(|i| i.text.starts_with("(under \"Ideas\") "))
+        );
+        let ranked = rank(items, 10, &[]);
+        let texts: Vec<&str> = ranked.iter().map(|c| c.text.as_str()).collect();
+        assert_eq!(texts.len(), 2, "expected two ideas, got {texts:?}");
+        assert!(ranked.iter().all(|c| c.mentions == 1), "{texts:?}");
     }
 
     #[test]
