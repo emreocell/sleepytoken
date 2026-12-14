@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- `status --json` gives Claude's `note` from the same message as its `blocked_until`, the limit that lifts last. Before, with a 5-hour limit in an older session and a weekly one in a newer session, it said blocked until the weekly reset with the 5-hour message as the reason, since `note` was taken from the oldest session read.
 - `run --at` with the minute it is now, like `--at 14:20` at 14:20:30, starts the night now. Before, that minute had just passed, so the night waited until 14:20 the next day (#304 by @cykaan).
 - `sleepytoken ideas --limit 0` fails with `--limit must be at least 1`, before any source is read, as `run --max-tasks 0` does. Before, it read every source and showed nothing, and `--json` printed `[]`, without saying why (#303 by @cykaan).
 - The night's log names the day when an agent's limit lifts on another day, like `back at Thu 14:30` for a used-up weekly window. Before, it said `back at 14:30`, which reads as later that night (#302 by @cykaan).
