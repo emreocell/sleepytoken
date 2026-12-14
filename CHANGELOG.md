@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Two ideas that share only common words, like `Write tests for the parser` and `Write tests for the exporter`, stay two ideas: words like `the`, `for`, `and` and `with` no longer count when ideas are compared. Before, they were merged into one idea with `×2`, and once a night finished one, the other was dropped as done.
+- Two ideas that name different numbers, like `Upgrade the API server to Node 20` and `... to Node 22`, or `v2` and `v3`, stay two ideas. Before, words of two letters or less, numbers included, were dropped, so they were merged into one idea with `×2`.
 - `run --at` with the minute it is now, like `--at 14:20` at 14:20:30, starts the night now. Before, that minute had just passed, so the night waited until 14:20 the next day (#304 by @cykaan).
 - `sleepytoken ideas --limit 0` fails with `--limit must be at least 1`, before any source is read, as `run --max-tasks 0` does. Before, it read every source and showed nothing, and `--json` printed `[]`, without saying why (#303 by @cykaan).
 - The night's log names the day when an agent's limit lifts on another day, like `back at Thu 14:30` for a used-up weekly window. Before, it said `back at 14:30`, which reads as later that night (#302 by @cykaan).
