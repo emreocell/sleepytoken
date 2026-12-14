@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- A reset time that names its zone, like Claude Code's `resets 3pm (America/New_York)` or `resets Dec 15, 9am (Europe/Istanbul)`, sets the wake-up to that time in that zone. Before, the time was read in this machine's zone, so a machine in another zone than the one Claude Code writes in woke hours early or late; and a date followed by a comma, as in `Dec 15, 9am`, was not read at all. A time without a zone, or with a name that is not an IANA zone, is still read as local time (#67).
 - A custom agent whose command has a folder in it, like `./bin/my-agent`, is found from the folder sleepytoken was started in and run by its full path. Before, `status` showed it as installed, but each run started in the task folder and failed with `No such file or directory` (#232).
 - Repository note files are found whatever their case, like `todo.md` or `Ideas.md`, and their location uses the name on disk. Before, only the upper-case names were looked up: on Linux `todo.md` was not read as a note, and on macOS its lines counted twice, once at a `TODO.md` path that does not exist (#208).
 - Azure OpenAI's limit line, `Please retry after 6 seconds.`, sets the wake-up six seconds on, and `try again after 2 minutes` is read the same way. Before, `retry after` was not read, so the night waited `retry_minutes` instead. Qwen's `retry after the reset time`, with no span, is still not a wait (#229).
