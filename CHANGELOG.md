@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- A secret written with quotes is hidden whole: `"password": "hunter2"` in JSON, `'api_key': '...'`, and a quoted value with spaces, like `password = "correct horse battery staple"`. Before, a quote between the key and the `:` stopped the match, and a quoted value was hidden only up to its first space.
+- `SECRET_KEY=...` and `PRIVATE_KEY: ...`, in any case and with `_` or `-`, are hidden like `client_secret: ...`. `primary_key: id` and `foreign_key: user_id` are left alone.
+- The password in a URL, like `postgres://app:hunter2@localhost:5432/app` or `redis://:s3cretpw@127.0.0.1:6379/0`, is hidden and the rest of the URL kept. Before, it was hidden only when the host looked like an email domain, so `localhost` and IP addresses let it through. A URL with a user and no password, like `ssh://git@github.com/acme/web`, is no longer taken for an email address.
 - `run --at` with the minute it is now, like `--at 14:20` at 14:20:30, starts the night now. Before, that minute had just passed, so the night waited until 14:20 the next day (#304 by @cykaan).
 - `sleepytoken ideas --limit 0` fails with `--limit must be at least 1`, before any source is read, as `run --max-tasks 0` does. Before, it read every source and showed nothing, and `--json` printed `[]`, without saying why (#303 by @cykaan).
 - The night's log names the day when an agent's limit lifts on another day, like `back at Thu 14:30` for a used-up weekly window. Before, it said `back at 14:30`, which reads as later that night (#302 by @cykaan).
