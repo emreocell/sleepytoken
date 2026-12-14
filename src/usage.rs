@@ -549,7 +549,10 @@ pub fn usage_line(agent: &crate::agents::Agent, usage: &Usage) -> String {
         }
     };
     if let Some(reserve) = agent.reserve_percent.filter(|r| *r > 0.0) {
-        s.push_str(&crate::ui::dim(&format!(" · reserve {reserve:.0}%")));
+        s.push_str(&crate::ui::dim(&format!(
+            " · reserve {}%",
+            crate::util::set_percent(reserve)
+        )));
     }
     s
 }
@@ -583,6 +586,8 @@ mod tests {
         let unavail_line = usage_line(&agent, &unavailable);
         assert!(unavail_line.contains("no usage report"));
         assert!(unavail_line.contains("reserve 25%"));
+        agent.reserve_percent = Some(12.5);
+        assert!(usage_line(&agent, &unavailable).contains("reserve 12.5%"));
 
         agent.reserve_percent = Some(0.0);
         assert!(!usage_line(&agent, &unavailable).contains("reserve"));

@@ -3,6 +3,9 @@
 ## Unreleased
 
 - `status --json` gives Claude's `note` from the same message as its `blocked_until`, the limit that lifts last. Before, with a 5-hour limit in an older session and a weekly one in a newer session, it said blocked until the weekly reset with the 5-hour message as the reason, since `note` was taken from the oldest session read.
+- A Codex subagent's session, one whose `session_meta` names a `subagent` source, is not read for ideas. Before, the prompts the parent agent wrote for it, like `Read src/invoices/ and list every function that builds a table row`, were listed as your ideas (#376, #390 by @athrvd77).
+- A prompt in a Codex session that was compacted is read once. Before, each compaction's `compacted` line, which repeats the prompts so far, was read as new turns, so a prompt typed once in a session compacted twice showed `×3` in `ideas` and ranked above the prompt the session was about (#379, #384 by @emreocell).
+- A TODO comment after code, like `upload(file); // TODO: retry the upload when the network comes back`, is the idea from its `TODO` to a closing `*/` or `-->`, like the one in `{/* TODO: ... */}`. Before, the code and the closing mark stayed in the idea and counted toward its five words, so `// TODO: cap` after a line of code and `/* TODO: drop old grid */` were listed as ideas (#351, #383 by @lschiaffino).
 - `run --at` with the minute it is now, like `--at 14:20` at 14:20:30, starts the night now. Before, that minute had just passed, so the night waited until 14:20 the next day (#304 by @cykaan).
 - `sleepytoken ideas --limit 0` fails with `--limit must be at least 1`, before any source is read, as `run --max-tasks 0` does. Before, it read every source and showed nothing, and `--json` printed `[]`, without saying why (#303 by @cykaan).
 - The night's log names the day when an agent's limit lifts on another day, like `back at Thu 14:30` for a used-up weekly window. Before, it said `back at 14:30`, which reads as later that night (#302 by @cykaan).
@@ -66,6 +69,10 @@
 - `sleepytoken init` names a notes folder once when two spellings lead to it, like `~/notes` and `~/Notes` on macOS, or a link: `# Found notes in ~/notes:`. Before, it listed `~/notes, ~/Notes`, in its output and in the comment of the starter config (#216, #241 by @qinghuanandejiangshi).
 - `run --for` takes long unit names, like `--for 2hours`, `--for 90mins` or `--for 1hour30mins`, as limit messages do: `sec`, `second`, `min`, `minute`, `hr`, `hour` and `day`, with or without an `s`. Before, only `s`, `m`, `min`, `h` and `d` were known, so `--for 2hours` was refused while `--for 90min` worked (#221, #240 by @openagents-bot).
 - `reserve_percent` under `[agents.<name>]` must be between 0 and 100, like `--reserve`: `sleepytoken run` and `sleepytoken config` fail with `[agents.codex] reserve_percent must be between 0 and 100 (got 101)`. Before, `config` showed `reserve 101%`, and at night an agent that reports its budget left was always held back for the morning, so it never ran. `save_at_percent` is checked the same way (#214, #226 by @cykaan).
+- `run --reserve 20%` is taken like `--reserve 20`: the flag is named in percent. Before, the `%` made it fail with `invalid float literal` (#307 by @cykaan).
+- `sleepytoken init` takes `20%` as an answer to the `Morning budget reserve %` question, like `20`. Before, the `%` the question asks in made it fail with `reserve "20%" is not a number` (#306 by @cykaan).
+- A reserve is shown as it was set: `reserve_percent = 12.5` reads `reserve 12.5%` in the night's summary, `status` and the night's log, as it does in `config`. Before, it was rounded to `reserve 12%` (#308 by @cykaan).
+- The home folder itself is shown as `~`. Before, it was `~/`, and the morning report's Keep and Discard commands quoted it as `~/''`, an empty name, for a repository in the home folder, like a dotfiles repository (#305 by @cykaan).
 
 ## 1.1.0 (2026-12-14)
 
